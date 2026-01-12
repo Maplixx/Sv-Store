@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SV STORE | Official Shop</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    
+    <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #09090b;
+            --primary: #8b5cf6;
+            --primary-glow: rgba(139, 92, 246, 0.5);
+            --secondary: #3b82f6;
+            --glass-bg: rgba(20, 20, 25, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-muted: #a1a1aa;
+            --success: #10b981;
+            --danger: #ef4444;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(circle at 50% 0%, #1e1b4b, #000);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* --- UI Kit --- */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .btn-gradient {
+            background: linear-gradient(135deg, var(--primary), #6d28d9);
+            color: white; border: none; padding: 12px 24px;
+            border-radius: 12px; font-weight: 600; cursor: pointer;
+            transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+        }
+        .btn-gradient:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 0 20px var(--primary-glow); }
+        .btn-gradient:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-gradient.green { background: linear-gradient(135deg, #10b981, #059669); }
+
+        input {
+            width: 100%; padding: 16px; background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--glass-border); border-radius: 12px;
+            color: white; outline: none; transition: 0.3s; margin-bottom: 15px;
+        }
+        input:focus { border-color: var(--primary); }
+
+        /* --- Botões de Atalho (Presets) --- */
+        .presets-container { display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap; }
+        .preset-btn {
+            background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border);
+            color: var(--text-muted); padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; transition: 0.2s;
+        }
+        .preset-btn:hover { background: var(--primary); color: white; border-color: var(--primary); }
+
+        /* --- Login --- */
+        #login-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 50;
+            display: flex; justify-content: center; align-items: center; background: rgba(5,5,10,0.95); transition: 0.5s;
+        }
+        .auth-box { width: 100%; max-width: 400px; padding: 40px; text-align: center; }
+        .auth-tabs { display: flex; gap: 10px; margin-bottom: 25px; background: rgba(0,0,0,0.3); padding: 5px; border-radius: 12px; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: none; color: var(--text-muted); cursor: pointer; border-radius: 8px; font-weight: 600; }
+        .tab-btn.active { background: rgba(255,255,255,0.1); color: white; }
+
+        /* --- Dashboard --- */
+        #app-dashboard { width: 95vw; height: 92vh; display: flex; opacity: 0; pointer-events: none; transition: 0.5s; }
+        #app-dashboard.visible { opacity: 1; pointer-events: all; }
+
+        .sidebar { width: 280px; padding: 30px; display: flex; flex-direction: column; border-right: 1px solid var(--glass-border); }
+        .user-info { background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.2); border-radius: 16px; padding: 20px; margin-bottom: 30px; display: flex; align-items: center; gap: 15px; }
+        
+        .menu-btn { padding: 15px; border-radius: 12px; color: var(--text-muted); cursor: pointer; transition: 0.3s; display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+        .menu-btn:hover, .menu-btn.active { background: rgba(255,255,255,0.05); color: white; }
+        .menu-btn.active i { color: var(--primary); }
+        .admin-only { display: none; color: #facc15; }
+
+        .main-content { flex: 1; padding: 40px; overflow-y: auto; }
+        
+        /* --- Produtos --- */
+        .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+        .product-card { background: rgba(255,255,255,0.02); border: 1px solid var(--glass-border); border-radius: 16px; padding: 20px; position: relative; overflow: hidden; }
+        
+        /* Estilo da Imagem do Produto */
+        .product-img {
+            width: 100%; height: 140px; object-fit: cover;
+            border-radius: 12px; margin-bottom: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: #000; /* Fundo preto enquanto carrega */
+        }
+        
+        .tag-promo { position: absolute; top: 15px; right: 15px; background: rgba(139, 92, 246, 0.9); color: white; padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: 700; z-index: 2; }
+
+        @media (max-width: 768px) {
+            #app-dashboard { flex-direction: column; height: 100vh; width: 100vw; border-radius: 0; }
+            .sidebar { width: 100%; height: auto; padding: 15px; flex-direction: row; justify-content: space-between; border-bottom: 1px solid var(--glass-border); border-right: none; }
+            .sidebar nav, .logo-text-small { display: none; }
+            .user-info { margin: 0; padding: 10px; background: none; border: none; }
+            .mobile-nav { display: flex; position: fixed; bottom: 0; width: 100%; background: #000; padding: 15px; justify-content: space-around; z-index: 100; border-top: 1px solid var(--glass-border); }
+            .main-content { padding: 20px 20px 100px 20px; }
+        }
+        @media (min-width: 769px) { .mobile-nav { display: none; } }
+        .hidden { display: none !important; }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="glass-panel auth-box">
+            <h1 style="margin-bottom: 5px; color: var(--primary);">SV STORE</h1>
+            <p style="color: var(--text-muted); margin-bottom: 25px;">Faça login para continuar</p>
+
+            <div class="auth-tabs">
+                <button id="btn-tab-login" class="tab-btn active" onclick="toggleAuth('login')">Entrar</button>
+                <button id="btn-tab-register" class="tab-btn" onclick="toggleAuth('register')">Cadastrar</button>
+            </div>
+
+            <form id="auth-form" onsubmit="handleAuth(event)">
+                <div id="register-fields" class="hidden fade-in">
+                    <input type="text" id="reg-name" placeholder="Seu Nome">
+                </div>
+                <input type="email" id="email" placeholder="E-mail" required>
+                <input type="password" id="password" placeholder="Senha" required>
+                <button type="submit" class="btn-gradient" id="btn-auth-submit">ENTRAR</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="app-dashboard" class="glass-panel">
+        <aside class="sidebar">
+            <h2 class="logo-text-small" style="margin-bottom: 20px;">SV STORE</h2>
+            <div class="user-info">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: #222; display: grid; place-items: center; border: 1px solid var(--primary);">
+                    <i class="fas fa-user"></i>
+                </div>
+                <div>
+                    <div id="display-name" style="font-weight: 600; font-size: 0.9rem;">...</div>
+                    <div style="color: var(--success); font-size: 0.85rem;">R$ <span id="display-balance">0.00</span></div>
+                </div>
+            </div>
+            <nav>
+                <div class="menu-btn active" onclick="navTo('home')"><i class="fas fa-store"></i> Loja</div>
+                <div class="menu-btn" onclick="navTo('recharge')"><i class="fas fa-wallet"></i> Recarregar</div>
+                <div class="menu-btn" onclick="navTo('orders')"><i class="fas fa-box"></i> Pedidos</div>
+                <div class="menu-btn admin-only" id="admin-menu-btn" onclick="navTo('admin')"><i class="fas fa-lock"></i> Painel Admin</div>
+                <div style="flex: 1;"></div>
+                <div class="menu-btn" style="color: var(--danger);" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Sair</div>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <section id="page-home" class="fade-in">
+                <h2 style="margin-bottom: 20px;">🔥 Destaques da Semana</h2>
+                <div class="products-grid">
+                    
+                    <div class="product-card">
+                        <div class="tag-promo">ADOPT ME</div>
+                        <img src="https://placehold.co/400x300/1e1b4b/FFF?text=Foto+do+Pet" class="product-img">
+                        <h3>Shadow Dragon</h3>
+                        <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 10px;">Full Ride & Fly - Entrega na hora</p>
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: 700;">R$ 45,00</span>
+                            <button class="btn-gradient" style="width: auto; padding: 8px 15px; font-size: 0.8rem;" onclick="buyItem('Shadow Dragon', 45.00)">Comprar</button>
+                        </div>
+                    </div>
+
+                    <div class="product-card">
+                        <div class="tag-promo" style="background: #3b82f6;">BLOX FRUITS</div>
+                        <img src="https://placehold.co/400x300/1e293b/FFF?text=Kitsune+Fruit" class="product-img">
+                        <h3>Kitsune Perm</h3>
+                        <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 10px;">Fruta Permanente (Gift)</p>
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span style="font-weight: 700;">R$ 80,00</span>
+                            <button class="btn-gradient" style="width: auto; padding: 8px 15px; font-size: 0.8rem;" onclick="buyItem('Kitsune Perm', 80.00)">Comprar</button>
+                        </div>
+                    </div>
+                    
+                </div>
+            </section>
+
+            <section id="page-recharge" class="hidden fade-in">
+                <h2 style="margin-bottom: 10px;">Adicionar Saldo</h2>
+                <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 0.9rem;">Mínimo de R$ 1,00 para recarga.</p>
+
+                <div class="glass-panel" style="padding: 30px; max-width: 500px;">
+                    <div style="text-align: center; margin-bottom: 20px; padding: 15px; background: rgba(255,255,255,0.05); border-radius: 10px;">
+                        <small style="color: var(--primary);">CHAVE PIX</small>
+                        <h3 id="chave-pix-copiar" style="cursor: pointer;" onclick="copiarChave()">svx.sttore@gmail.com <i class="far fa-copy"></i></h3>
+                    </div>
+
+                    <form onsubmit="handleRecharge(event)">
+                        <label style="font-size: 0.8rem; color: var(--text-muted);">Valor da Recarga</label>
+                        <div class="presets-container">
+                            <div class="preset-btn" onclick="setValor(1)">R$ 1</div>
+                            <div class="preset-btn" onclick="setValor(5)">R$ 5</div>
+                            <div class="preset-btn" onclick="setValor(10)">R$ 10</div>
+                            <div class="preset-btn" onclick="setValor(15)">R$ 15</div>
+                            <div class="preset-btn" onclick="setValor(20)">R$ 20</div>
+                            <div class="preset-btn" onclick="setValor(50)">R$ 50</div>
+                        </div>
+                        <input type="number" id="pix-value" placeholder="R$ 0,00" step="0.01" required>
+
+                        <input type="text" id="pix-name" placeholder="Nome no Comprovante" required>
+                        <input type="text" id="pix-cpf" placeholder="CPF do Pagador" required>
+                        
+                        <p style="font-size: 0.8rem; margin-bottom: 5px; margin-top: 10px;">Anexar Comprovante:</p>
+                        <input type="file" id="pix-file" accept="image/*" required>
+                        
+                        <button type="submit" class="btn-gradient">
+                            <i class="fas fa-paper-plane"></i> ENVIAR PARA ANÁLISE
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <section id="page-orders" class="hidden fade-in">
+                <h2>Meus Pedidos</h2>
+                <p style="color: var(--text-muted);">Histórico de compras aparecerá aqui.</p>
+            </section>
+
+            <section id="page-admin" class="hidden fade-in">
+                <h2 style="color: #facc15;"><i class="fas fa-shield-alt"></i> Painel do Dono</h2>
+                <div class="glass-panel" style="padding: 30px; max-width: 500px; margin-top: 20px;">
+                    <h3>Aprovação Manual</h3>
+                    <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 15px;">Use apenas se o bot estiver offline.</p>
+                    <input type="text" id="admin-user-id" placeholder="UID do Usuário">
+                    <input type="number" id="admin-amount" placeholder="Valor (R$)">
+                    <button onclick="adminAddBalance()" class="btn-gradient green">ADICIONAR SALDO</button>
+                </div>
+            </section>
+        </main>
+
+        <div class="mobile-nav">
+            <div onclick="navTo('home')"><i class="fas fa-store"></i></div>
+            <div onclick="navTo('recharge')"><i class="fas fa-wallet"></i></div>
+            <div onclick="logout()"><i class="fas fa-sign-out-alt"></i></div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CONFIGURAÇÕES ---
+        const ADMIN_EMAIL = "svx.sttore@gmail.com"; 
+        const WEBHOOK_VENDAS = "COLOQUE_SEU_WEBHOOK_DE_LOGS_AQUI"; // Para saber que venderam algo
+        // Link do seu Bot na Discloud:
+        const BOT_API_URL = "https://svstore-bot.discloud.app/api/enviar-comprovante";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCDoKcCmw5ik5s_49kvxn5crWDyQX1icVI",
+            authDomain: "sv-store-seven.firebaseapp.com",
+            projectId: "sv-store-seven",
+            storageBucket: "sv-store-seven.firebasestorage.app",
+            messagingSenderId: "676529859064",
+            appId: "1:676529859064:web:3ceb9ff3798a5805954e0d"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // --- 2. SISTEMA DE USUÁRIO ---
+        let userData = null;
+
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('app-dashboard').classList.add('visible');
+                
+                if(user.email === ADMIN_EMAIL) {
+                    document.getElementById('admin-menu-btn').style.display = 'flex';
+                }
+
+                db.collection('users').doc(user.uid).onSnapshot(doc => {
+                    if(doc.exists) {
+                        userData = doc.data();
+                        document.getElementById('display-name').innerText = userData.name.split(' ')[0];
+                        document.getElementById('display-balance').innerText = userData.balance.toFixed(2);
+                    }
+                });
+            } else {
+                document.getElementById('app-dashboard').classList.remove('visible');
+                document.getElementById('login-screen').classList.remove('hidden');
+            }
+        });
+
+        // --- 3. RECARGA COM O BOT ---
+        function setValor(val) {
+            document.getElementById('pix-value').value = val;
+        }
+
+        async function handleRecharge(e) {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            const valor = parseFloat(document.getElementById('pix-value').value);
+            const arquivo = document.getElementById('pix-file').files[0];
+            
+            // Validação Mínima de R$ 1,00
+            if (valor < 1) {
+                return showToast("❌ O valor mínimo para recarga é R$ 1,00", "error");
+            }
+            if(!arquivo) return showToast("❌ Anexe o comprovante!", "error");
+
+            btn.disabled = true; 
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ENVIANDO...';
+
+            const formData = new FormData();
+            formData.append('nome', document.getElementById('pix-name').value);
+            formData.append('cpf', document.getElementById('pix-cpf').value);
+            formData.append('valor', valor);
+            formData.append('userId', auth.currentUser.uid);
+            formData.append('userEmail', auth.currentUser.email);
+            formData.append('file', arquivo);
+
+            try {
+                // Envia para o seu Bot na Discloud
+                const response = await fetch(BOT_API_URL, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    // MENSAGEM QUE VOCÊ PEDIU
+                    alert("Vamos verificar, em instantes se seu pagamento for aprovado voce recebera um email, caso contrario faremos o reembolso.");
+                    
+                    e.target.reset();
+                    navTo('home');
+                } else {
+                    throw new Error("Erro no Bot");
+                }
+            } catch (err) {
+                console.error(err);
+                showToast("Erro de conexão com o Bot. Tente mais tarde.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-paper-plane"></i> ENVIAR PARA ANÁLISE';
+            }
+        }
+
+        // --- 4. COMPRA (Com Webhook de Log) ---
+        async function buyItem(itemName, price) {
+            if(!userData) return;
+            if (userData.balance >= price) {
+                if(!confirm(`Confirmar compra de ${itemName} por R$ ${price.toFixed(2)}?`)) return;
+
+                const newBalance = userData.balance - price;
+                showToast("Processando...", "success");
+
+                try {
+                    await db.collection('users').doc(auth.currentUser.uid).update({ balance: newBalance });
+                    
+                    // Log da Venda no Discord (Opcional, mas recomendado)
+                    if(WEBHOOK_VENDAS.startsWith("http")) {
+                        const embed = { title: "🛒 NOVA VENDA", color: 5763719, fields: [
+                            { name: "Item", value: itemName, inline: true },
+                            { name: "Cliente", value: userData.name, inline: true },
+                            { name: "Email", value: userData.email, inline: false }
+                        ]};
+                        fetch(WEBHOOK_VENDAS, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({embeds: [embed]}) });
+                    }
+
+                    showToast("✅ Compra realizada com sucesso!", "success");
+                } catch(err) {
+                    showToast("Erro ao processar.", "error");
+                }
+            } else {
+                showToast(`Saldo insuficiente! Faltam R$ ${(price - userData.balance).toFixed(2)}`, "error");
+                setTimeout(() => navTo('recharge'), 1500);
+            }
+        }
+
+        // --- 5. FUNÇÕES GERAIS ---
+        let authMode = 'login';
+        function toggleAuth(mode) {
+            authMode = mode;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-tab-${mode}`).classList.add('active');
+            document.getElementById('register-fields').classList.toggle('hidden', mode !== 'register');
+        }
+
+        async function handleAuth(e) {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const pass = document.getElementById('password').value;
+            const name = document.getElementById('reg-name').value;
+            const btn = document.getElementById('btn-auth-submit');
+            btn.innerText = "...";
+            
+            try {
+                if(authMode === 'register') {
+                    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+                    await db.collection('users').doc(cred.user.uid).set({
+                        name: name, email: email, balance: 0, createdAt: new Date()
+                    });
+                } else {
+                    await auth.signInWithEmailAndPassword(email, pass);
+                }
+            } catch(err) { alert(err.message); btn.innerText = "TENTAR DE NOVO"; }
+        }
+
+        function adminAddBalance() {
+            const uid = document.getElementById('admin-user-id').value;
+            const val = parseFloat(document.getElementById('admin-amount').value);
+            if(uid && val) {
+                db.collection('users').doc(uid).update({ balance: firebase.firestore.FieldValue.increment(val) });
+                alert("Saldo enviado!");
+            }
+        }
+
+        function navTo(page) {
+            document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+            document.getElementById('page-'+page).classList.remove('hidden');
+            document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+            if(page === 'home') document.querySelectorAll('.menu-btn')[0].classList.add('active');
+            if(page === 'recharge') document.querySelectorAll('.menu-btn')[1].classList.add('active');
+            if(page === 'orders') document.querySelectorAll('.menu-btn')[2].classList.add('active');
+        }
+
+        function logout() { auth.signOut(); location.reload(); }
+        
+        function showToast(msg, type) {
+            Toastify({ text: msg, duration: 3000, style: { background: type === 'success' ? '#10b981' : '#ef4444', borderRadius: '10px' } }).showToast();
+        }
+        
+        function copiarChave() {
+            navigator.clipboard.writeText("svx.sttore@gmail.com");
+            showToast("Chave PIX copiada!", "success");
+        }
+    </script>
+</body>
+</html>
